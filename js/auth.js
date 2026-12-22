@@ -24,7 +24,7 @@ async function requireRole(expectedRole) {
 }
 
 async function signInWithStaffId(staffId, password) {
-  const email = `${staffId.trim().toLowerCase()}@gmail.com`;
+  const email = `${staffId.trim().toLowerCase()}@xclinic.local`;
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error) throw error;
 
