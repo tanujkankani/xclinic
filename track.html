@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X Clinic — Live Token Status</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body style="padding:16px;">
+  <div class="track-card">
+    <h1 id="tClinic" style="margin:0 0 4px;">X Clinic</h1>
+    <div id="tDept" class="muted" style="font-size:16px;font-weight:600;">Loading…</div>
+    <div class="track-token-big" id="tNumber">—</div>
+    <div id="tStatus" class="badge badge-waiting" style="font-size:15px;padding:6px 14px;">Checking…</div>
+
+    <div class="grid-2" style="margin-top:24px;">
+      <div class="stat-card">
+        <div class="stat-label">Now Serving</div>
+        <div class="stat-value teal" id="tServing">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Patients Ahead</div>
+        <div class="stat-value" id="tAhead">—</div>
+      </div>
+    </div>
+
+    <p class="muted" style="margin-top:16px;" id="tWait"></p>
+    <p class="muted" style="font-size:13px;">Auto-refreshes every 15 seconds. No personal data is displayed.</p>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/track.js"></script>
+</body>
+</html>

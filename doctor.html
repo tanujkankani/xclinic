@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X Clinic — Doctor Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">X</div>
+        <div>
+          <h1>X Clinic</h1>
+          <span id="sidebarDept">Doctor</span>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="queue">My Queue</button>
+        <button class="nav-item" data-view="history">Visit History</button>
+        <button class="nav-item" data-view="password">Change Password</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="staffLabel" style="margin-bottom:10px;font-weight:600;">Loading…</div>
+        <button id="logoutBtn" class="btn-sidebar-outline btn-sm">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button class="menu-toggle" id="menuToggle">☰</button>
+          <h2 class="topbar-title" id="pageTitle">My Queue</h2>
+        </div>
+        <span id="queueBadge" class="badge badge-open">Open</span>
+      </header>
+
+      <main class="content">
+        <div id="globalAlert" class="alert"></div>
+
+        <!-- VIEW: QUEUE + CONSULTATION FORM -->
+        <section id="view-queue" class="view">
+          <div class="card">
+            <div class="grid-2" style="margin-bottom:16px;">
+              <div class="stat-card">
+                <div class="stat-label">Now Serving</div>
+                <div class="stat-value teal" id="docCurrent">—</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Waiting</div>
+                <div class="stat-value" id="docWaiting">0</div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button onclick="docCallNext()">Call Next Patient</button>
+              <button class="btn-warning" id="docCloseBtn" onclick="docToggleClose(true)">Close Queue</button>
+              <button class="btn-success hidden" id="docReopenBtn" onclick="docToggleClose(false)">Reopen Queue</button>
+            </div>
+          </div>
+
+          <div class="card hidden" id="consultCard">
+            <h2 id="consultHeader">Active Consultation</h2>
+            <form id="consultForm">
+              <div class="form-grid" style="margin-bottom:12px;">
+                <div>
+                  <label for="cSymptoms">Symptoms</label>
+                  <textarea id="cSymptoms"></textarea>
+                </div>
+                <div>
+                  <label for="cObservations">Observations</label>
+                  <textarea id="cObservations"></textarea>
+                </div>
+              </div>
+              <div class="form-grid" style="margin-bottom:12px;">
+                <div>
+                  <label for="cDiagnosis">Diagnosis</label>
+                  <input id="cDiagnosis" />
+                </div>
+                <div>
+                  <label for="cFollowUp">Follow-up Date</label>
+                  <input id="cFollowUp" type="date" />
+                </div>
+              </div>
+              <div style="margin-bottom:14px;">
+                <label for="cNotes">Notes / Prescription</label>
+                <textarea id="cNotes"></textarea>
+              </div>
+              <button type="submit" class="btn-success">Save &amp; Complete Consultation</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Department Queue</h2>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Token</th><th>Patient</th><th>Status</th><th>Est. Wait</th></tr>
+                </thead>
+                <tbody id="docQueueBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: HISTORY -->
+        <section id="view-history" class="view hidden">
+          <div class="card">
+            <h2>Recent Consultations</h2>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Date</th><th>Patient</th><th>Diagnosis</th><th>Follow-up</th></tr>
+                </thead>
+                <tbody id="docHistoryBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: PASSWORD -->
+        <section id="view-password" class="view hidden">
+          <div class="card">
+            <h2>Change Password</h2>
+            <form id="docPasswordForm" style="max-width:420px;">
+              <div style="margin-bottom:12px;">
+                <label for="docNewPass">New Password</label>
+                <input id="docNewPass" type="password" minlength="6" required />
+              </div>
+              <button type="submit">Update Password</button>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/doctor.js"></script>
+</body>
+</html>

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X Clinic — Reception</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">X</div>
+        <div>
+          <h1 id="sidebarClinicName">X Clinic</h1>
+          <span>Reception Desk</span>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="dashboard">Dashboard</button>
+        <button class="nav-item" data-view="register">Register Patient</button>
+        <button class="nav-item" data-view="search">Search &amp; Book</button>
+        <button class="nav-item" data-view="physician">Physician</button>
+        <button class="nav-item" data-view="neurologist">Neurologist</button>
+        <button class="nav-item" data-view="appointments">Today's Appointments</button>
+        <button class="nav-item" data-view="settings">Settings</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="staffLabel" style="margin-bottom:10px;font-weight:600;">Loading…</div>
+        <button id="logoutBtn" class="btn-sidebar-outline btn-sm">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button class="menu-toggle" id="menuToggle">☰</button>
+          <h2 class="topbar-title" id="pageTitle">Dashboard</h2>
+        </div>
+        <div class="muted" id="todayLabel"></div>
+      </header>
+
+      <main class="content">
+        <div id="globalAlert" class="alert"></div>
+
+        <!-- VIEW: DASHBOARD -->
+        <section id="view-dashboard" class="view">
+          <div class="grid-2">
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <h2 style="margin:0;">Physician Overview</h2>
+                <span id="dash-phy-badge" class="badge badge-open">Open</span>
+              </div>
+              <div class="grid-2" style="margin-bottom:14px;">
+                <div class="stat-card">
+                  <div class="stat-label">Now Serving</div>
+                  <div class="stat-value teal" id="dash-phy-current">—</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-label">Waiting</div>
+                  <div class="stat-value" id="dash-phy-waiting">0</div>
+                </div>
+              </div>
+              <button class="btn-sm" onclick="switchView('physician')">Open Physician Queue</button>
+            </div>
+
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <h2 style="margin:0;">Neurologist Overview</h2>
+                <span id="dash-neuro-badge" class="badge badge-open">Open</span>
+              </div>
+              <div class="grid-2" style="margin-bottom:14px;">
+                <div class="stat-card">
+                  <div class="stat-label">Now Serving</div>
+                  <div class="stat-value teal" id="dash-neuro-current">—</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-label">Waiting</div>
+                  <div class="stat-value" id="dash-neuro-waiting">0</div>
+                </div>
+              </div>
+              <button class="btn-sm" onclick="switchView('neurologist')">Open Neurologist Queue</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Quick Actions</h2>
+            <div class="btn-row">
+              <button onclick="switchView('register')">+ Register Patient</button>
+              <button class="btn-neutral" onclick="switchView('search')">Search &amp; Book (/)</button>
+              <button class="btn-outline" onclick="exportTodayCsv()">Export Today CSV</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: REGISTER PATIENT -->
+        <section id="view-register" class="view hidden">
+          <div class="card">
+            <h2>Register Patient</h2>
+            <form id="patientForm">
+              <div class="form-grid">
+                <div>
+                  <label for="pName">Full Name *</label>
+                  <input id="pName" required />
+                </div>
+                <div>
+                  <label for="pMobile">Mobile Number *</label>
+                  <input id="pMobile" placeholder="e.g. 9876543210 or +919876543210" required />
+                </div>
+                <div>
+                  <label for="pAge">Age</label>
+                  <input id="pAge" type="number" min="0" max="130" />
+                </div>
+                <div>
+                  <label for="pDob">Date of Birth</label>
+                  <input id="pDob" type="date" />
+                </div>
+                <div>
+                  <label for="pGender">Gender *</label>
+                  <select id="pGender" required>
+                    <option value="">Select</option>
+                    <option>Male</option>
+                    <option>Female</option>
+                    <option>Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="pEmergency">Emergency Contact</label>
+                  <input id="pEmergency" />
+                </div>
+              </div>
+
+              <div style="margin-top:14px;">
+                <label for="pAddress">Address</label>
+                <input id="pAddress" />
+              </div>
+
+              <div class="stat-card" style="margin-top:16px;">
+                <label class="checkbox-row" style="margin:0;">
+                  <input type="checkbox" id="allotTokenNow" />
+                  Allot token now (optional — leave unchecked for call-in / future visits)
+                </label>
+                <div id="regDeptWrap" class="hidden" style="margin-top:12px;max-width:300px;">
+                  <label for="regDepartment">Department *</label>
+                  <select id="regDepartment">
+                    <option value="Physician">Physician</option>
+                    <option value="Neurologist">Neurologist</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="btn-row" style="margin-top:16px;">
+                <button type="submit">Save Patient</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- VIEW: SEARCH & BOOK -->
+        <section id="view-search" class="view hidden">
+          <div class="card">
+            <h2>Search Patients &amp; Book</h2>
+            <div style="display:flex;gap:10px;margin-bottom:14px;">
+              <input id="searchInput" placeholder="Press / to search by name, XCP ID, or mobile…" />
+              <button id="searchBtn" type="button">Search</button>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>ID</th><th>Name</th><th>Mobile</th><th>Book Department</th></tr>
+                </thead>
+                <tbody id="searchResults"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: PHYSICIAN (ONLY PHYSICIAN) -->
+        <section id="view-physician" class="view hidden">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+              <h2 style="margin:0;">Physician Queue</h2>
+              <span id="badge-Physician" class="badge badge-open">Open</span>
+            </div>
+            <div class="grid-4" style="margin-bottom:16px;">
+              <div class="stat-card">
+                <div class="stat-label">Current Token</div>
+                <div class="stat-value teal" id="current-Physician">—</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Waiting Count</div>
+                <div class="stat-value" id="waiting-Physician">0</div>
+              </div>
+            </div>
+            <div class="btn-row" style="margin-bottom:16px;">
+              <button onclick="callNext('Physician')">Call Next</button>
+              <button class="btn-warning" id="close-Physician" onclick="toggleQueueClosed('Physician', true)">Close Queue</button>
+              <button class="btn-success hidden" id="reopen-Physician" onclick="toggleQueueClosed('Physician', false)">Reopen Queue</button>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Token</th><th>Patient</th><th>Status</th><th>Est. Wait</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="tbody-Physician"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: NEUROLOGIST (ONLY NEUROLOGIST) -->
+        <section id="view-neurologist" class="view hidden">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+              <h2 style="margin:0;">Neurologist Queue</h2>
+              <span id="badge-Neurologist" class="badge badge-open">Open</span>
+            </div>
+            <div class="grid-4" style="margin-bottom:16px;">
+              <div class="stat-card">
+                <div class="stat-label">Current Token</div>
+                <div class="stat-value teal" id="current-Neurologist">—</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Waiting Count</div>
+                <div class="stat-value" id="waiting-Neurologist">0</div>
+              </div>
+            </div>
+            <div class="btn-row" style="margin-bottom:16px;">
+              <button onclick="callNext('Neurologist')">Call Next</button>
+              <button class="btn-warning" id="close-Neurologist" onclick="toggleQueueClosed('Neurologist', true)">Close Queue</button>
+              <button class="btn-success hidden" id="reopen-Neurologist" onclick="toggleQueueClosed('Neurologist', false)">Reopen Queue</button>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Token</th><th>Patient</th><th>Status</th><th>Est. Wait</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="tbody-Neurologist"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: TODAY'S APPOINTMENTS -->
+        <section id="view-appointments" class="view hidden">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+              <h2 style="margin:0;">Appointments</h2>
+              <div class="btn-row">
+                <input id="apptDateFilter" type="date" style="width:auto;" />
+                <select id="apptDeptFilter" style="width:auto;">
+                  <option value="ALL">All Departments</option>
+                  <option value="Physician">Physician</option>
+                  <option value="Neurologist">Neurologist</option>
+                </select>
+                <button class="btn-outline btn-sm" onclick="exportTodayCsv()">Export CSV</button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Patient</th><th>Dept</th><th>Type</th><th>Token</th><th>Status</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="appointmentsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: SETTINGS -->
+        <section id="view-settings" class="view hidden">
+          <div class="card">
+            <h2>Clinic Settings</h2>
+            <form id="settingsForm">
+              <div style="margin-bottom:14px;">
+                <label for="sClinicName">Clinic Name</label>
+                <input id="sClinicName" required />
+              </div>
+              <div class="form-grid" style="margin-bottom:14px;">
+                <div>
+                  <label for="sPhyMins">Physician Avg Consultation (mins)</label>
+                  <input id="sPhyMins" type="number" min="1" max="120" required />
+                </div>
+                <div>
+                  <label for="sNeuroMins">Neurologist Avg Consultation (mins)</label>
+                  <input id="sNeuroMins" type="number" min="1" max="120" required />
+                </div>
+              </div>
+              <div style="margin-bottom:14px;">
+                <label for="sPhyWa">Physician WhatsApp Template</label>
+                <textarea id="sPhyWa"></textarea>
+                <div class="muted">Placeholders: {patient_code}, {department}, {token}, {track_link}</div>
+              </div>
+              <div style="margin-bottom:14px;">
+                <label for="sNeuroWa">Neurologist WhatsApp Template</label>
+                <textarea id="sNeuroWa"></textarea>
+                <div class="muted">Placeholders: {patient_code}, {department}, {token}, {track_link}</div>
+              </div>
+              <button type="submit">Save Settings</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Change Password</h2>
+            <form id="passwordForm" style="max-width:420px;">
+              <div style="margin-bottom:12px;">
+                <label for="newPassword">New Password</label>
+                <input id="newPassword" type="password" minlength="6" required />
+              </div>
+              <button type="submit" class="btn-neutral">Update Password</button>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="printSlip"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/receptionist.js"></script>
+</body>
+</html>
