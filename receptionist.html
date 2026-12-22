@@ -35,8 +35,9 @@
 
     <div class="main-area">
       <header class="topbar">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <button class="menu-toggle" id="menuToggle">☰</button>
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menuToggle" aria-label="Menu">☰</button>
+          <button class="back-btn hidden" id="backBtn" aria-label="Back">← Back</button>
           <h2 class="topbar-title" id="pageTitle">Dashboard</h2>
         </div>
         <div class="muted" id="todayLabel"></div>
@@ -93,6 +94,29 @@
               <button class="btn-outline" onclick="exportTodayCsv()">Export Today CSV</button>
             </div>
           </div>
+
+          <!-- DIRECT TODAY'S APPOINTMENTS ON DASHBOARD -->
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+              <h2 style="margin:0;">Today's Appointments</h2>
+              <div class="btn-row">
+                <select id="dashDeptFilter" style="width:auto;">
+                  <option value="ALL">All Departments</option>
+                  <option value="Physician">Physician</option>
+                  <option value="Neurologist">Neurologist</option>
+                </select>
+                <button class="btn-outline btn-sm" onclick="switchView('appointments')">Full View</button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Patient</th><th>Dept</th><th>Token</th><th>Status</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="dashAppointmentsBody"></tbody>
+              </table>
+            </div>
+          </div>
         </section>
 
         <!-- VIEW: REGISTER PATIENT -->
@@ -107,7 +131,7 @@
                 </div>
                 <div>
                   <label for="pMobile">Mobile Number *</label>
-                  <input id="pMobile" placeholder="e.g. 9876543210 or +919876543210" required />
+                  <input id="pMobile" placeholder="10-digit or +91 number" required />
                 </div>
                 <div>
                   <label for="pAge">Age</label>
@@ -152,7 +176,7 @@
               </div>
 
               <div class="btn-row" style="margin-top:16px;">
-                <button type="submit">Save Patient</button>
+                <button type="submit" id="savePatientBtn">Save Patient</button>
               </div>
             </form>
           </div>
@@ -195,9 +219,9 @@
               </div>
             </div>
             <div class="btn-row" style="margin-bottom:16px;">
-              <button onclick="callNext('Physician')">Call Next</button>
-              <button class="btn-warning" id="close-Physician" onclick="toggleQueueClosed('Physician', true)">Close Queue</button>
-              <button class="btn-success hidden" id="reopen-Physician" onclick="toggleQueueClosed('Physician', false)">Reopen Queue</button>
+              <button id="callNext-Physician" onclick="callNext('Physician', this)">Call Next</button>
+              <button class="btn-warning" id="close-Physician" onclick="toggleQueueClosed('Physician', true, this)">Close Queue</button>
+              <button class="btn-success hidden" id="reopen-Physician" onclick="toggleQueueClosed('Physician', false, this)">Reopen Queue</button>
             </div>
             <div class="table-scroll">
               <table>
@@ -228,9 +252,9 @@
               </div>
             </div>
             <div class="btn-row" style="margin-bottom:16px;">
-              <button onclick="callNext('Neurologist')">Call Next</button>
-              <button class="btn-warning" id="close-Neurologist" onclick="toggleQueueClosed('Neurologist', true)">Close Queue</button>
-              <button class="btn-success hidden" id="reopen-Neurologist" onclick="toggleQueueClosed('Neurologist', false)">Reopen Queue</button>
+              <button id="callNext-Neurologist" onclick="callNext('Neurologist', this)">Call Next</button>
+              <button class="btn-warning" id="close-Neurologist" onclick="toggleQueueClosed('Neurologist', true, this)">Close Queue</button>
+              <button class="btn-success hidden" id="reopen-Neurologist" onclick="toggleQueueClosed('Neurologist', false, this)">Reopen Queue</button>
             </div>
             <div class="table-scroll">
               <table>
@@ -291,14 +315,14 @@
               <div style="margin-bottom:14px;">
                 <label for="sPhyWa">Physician WhatsApp Template</label>
                 <textarea id="sPhyWa"></textarea>
-                <div class="muted">Placeholders: {patient_code}, {department}, {token}, {track_link}</div>
+                <div class="muted">Placeholders: {clinic_name}, {patient_name}, {patient_code}, {department}, {token}, {track_link}</div>
               </div>
               <div style="margin-bottom:14px;">
                 <label for="sNeuroWa">Neurologist WhatsApp Template</label>
                 <textarea id="sNeuroWa"></textarea>
-                <div class="muted">Placeholders: {patient_code}, {department}, {token}, {track_link}</div>
+                <div class="muted">Placeholders: {clinic_name}, {patient_name}, {patient_code}, {department}, {token}, {track_link}</div>
               </div>
-              <button type="submit">Save Settings</button>
+              <button type="submit" id="saveSettingsBtn">Save Settings</button>
             </form>
           </div>
 
