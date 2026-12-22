@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X Clinic — Live Token Status</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="track-wrap">
+    <div class="card">
+      <h1 style="margin-top:0;font-size:1.3rem;">X Clinic</h1>
+      <p id="deptLabel" class="muted">Live Token Status</p>
+
+      <div id="trackError" class="alert alert-error"></div>
+
+      <div id="trackContent" class="hidden">
+        <div class="muted">Your Token</div>
+        <div class="big-number" id="myToken">-</div>
+
+        <div style="margin:12px 0;">
+          <span id="statusBadge" class="badge badge-waiting">Waiting</span>
+        </div>
+
+        <div class="grid-2" style="margin-top:16px;gap:10px;">
+          <div style="background:var(--bg);padding:12px;border-radius:8px;">
+            <div class="muted">Now Serving</div>
+            <div style="font-size:1.5rem;font-weight:700;" id="nowServing">-</div>
+          </div>
+          <div style="background:var(--bg);padding:12px;border-radius:8px;">
+            <div class="muted">Position in Queue</div>
+            <div style="font-size:1.5rem;font-weight:700;" id="queuePosition">-</div>
+          </div>
+        </div>
+
+        <p class="muted" style="margin-top:16px;font-size:0.8rem;">
+          Updates automatically every 10 seconds. Link expires at the end of today.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/track.js"></script>
+</body>
+</html>

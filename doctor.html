@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X Clinic — Doctor Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header>
+    <h1 id="deptTitle">X Clinic — Doctor Console</h1>
+    <div class="header-meta">
+      <span id="staffLabel">Loading…</span>
+      <button id="logoutBtn" class="btn-outline btn-sm">Sign Out</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="globalAlert" class="alert"></div>
+
+    <div class="grid-2">
+      <!-- Current Patient & Consultation Form -->
+      <section class="card">
+        <h2>Current Token in Consultation</h2>
+        <div id="currentTokenBox" class="muted">No patient currently in consultation.</div>
+
+        <form id="consultForm" class="hidden" style="margin-top:14px;">
+          <div style="margin-bottom:8px;">
+            <label for="cSymptoms">Symptoms</label>
+            <textarea id="cSymptoms"></textarea>
+          </div>
+          <div style="margin-bottom:8px;">
+            <label for="cObservations">Observations</label>
+            <textarea id="cObservations"></textarea>
+          </div>
+          <div style="margin-bottom:8px;">
+            <label for="cDiagnosis">Diagnosis</label>
+            <textarea id="cDiagnosis"></textarea>
+          </div>
+          <div style="margin-bottom:8px;">
+            <label for="cNotes">Notes</label>
+            <textarea id="cNotes"></textarea>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label for="cFollowUp">Follow-up Date</label>
+            <input id="cFollowUp" type="date" style="width:auto;" />
+          </div>
+          <div class="btn-row">
+            <button type="submit" class="btn-outline">Save Notes</button>
+            <button type="button" id="completeBtn" class="btn-success">Save & Mark Completed</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Waiting Queue -->
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h2 style="margin:0;">Waiting Queue</h2>
+          <button id="callNextBtn" class="btn-sm">Call Next</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Token</th><th>Patient</th><th>Age/Gender</th><th>Status</th></tr>
+            </thead>
+            <tbody id="waitingBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/doctor.js"></script>
+</body>
+</html>

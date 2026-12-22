@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X Clinic — Receptionist Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header>
+    <h1>X Clinic — Reception</h1>
+    <div class="header-meta">
+      <span id="staffLabel">Loading…</span>
+      <button id="logoutBtn" class="btn-outline btn-sm">Sign Out</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="globalAlert" class="alert"></div>
+
+    <!-- Live Department Queues -->
+    <div class="grid-2">
+      <section class="card" id="queue-Physician">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h2 style="margin:0;">Physician Queue</h2>
+          <span id="status-Physician" class="badge badge-open">Open</span>
+        </div>
+        <div class="btn-row" style="margin-top:0;margin-bottom:10px;">
+          <button class="btn-sm" onclick="callNext('Physician')">Call Next</button>
+          <button class="btn-sm btn-warning" onclick="toggleQueueClosed('Physician', true)">Close Queue</button>
+          <button class="btn-sm btn-success hidden" id="reopen-Physician" onclick="toggleQueueClosed('Physician', false)">Reopen Queue</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Token</th><th>Patient</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="tbody-Physician"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="queue-Neurologist">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h2 style="margin:0;">Neurologist Queue</h2>
+          <span id="status-Neurologist" class="badge badge-open">Open</span>
+        </div>
+        <div class="btn-row" style="margin-top:0;margin-bottom:10px;">
+          <button class="btn-sm" onclick="callNext('Neurologist')">Call Next</button>
+          <button class="btn-sm btn-warning" onclick="toggleQueueClosed('Neurologist', true)">Close Queue</button>
+          <button class="btn-sm btn-success hidden" id="reopen-Neurologist" onclick="toggleQueueClosed('Neurologist', false)">Reopen Queue</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Token</th><th>Patient</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="tbody-Neurologist"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- WhatsApp Preview Modal-like Card -->
+    <section class="card hidden" id="whatsappCard">
+      <h3>Ready-to-Send WhatsApp Message</h3>
+      <textarea id="whatsappText" readonly></textarea>
+      <div class="btn-row">
+        <a id="whatsappLink" class="btn btn-success" target="_blank" rel="noopener">Open WhatsApp</a>
+        <button class="btn-outline" onclick="copyWhatsAppText()">Copy Text</button>
+        <button class="btn-neutral" onclick="document.getElementById('whatsappCard').classList.add('hidden')">Dismiss</button>
+      </div>
+    </section>
+
+    <!-- Patient Registration & Search -->
+    <div class="grid-2">
+      <section class="card">
+        <h2>Register Patient</h2>
+        <form id="patientForm">
+          <div class="form-grid">
+            <div>
+              <label for="pName">Full Name *</label>
+              <input id="pName" required />
+            </div>
+            <div>
+              <label for="pMobile">Mobile Number *</label>
+              <input id="pMobile" placeholder="e.g. 9876543210 or +919876543210" required />
+            </div>
+            <div>
+              <label for="pAge">Age</label>
+              <input id="pAge" type="number" min="0" max="130" />
+            </div>
+            <div>
+              <label for="pDob">Date of Birth</label>
+              <input id="pDob" type="date" />
+            </div>
+            <div>
+              <label for="pGender">Gender *</label>
+              <select id="pGender" required>
+                <option value="">Select</option>
+                <option>Male</option>
+                <option>Female</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div>
+              <label for="pEmergency">Emergency Contact</label>
+              <input id="pEmergency" />
+            </div>
+          </div>
+          <div style="margin-top:10px;">
+            <label for="pAddress">Address</label>
+            <input id="pAddress" />
+          </div>
+          <div class="btn-row">
+            <button type="submit">Register Patient</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Search Patients & Book Appointment</h2>
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <input id="searchInput" placeholder="Search by name, XCP ID, or mobile…" />
+          <button id="searchBtn" type="button">Search</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Name</th><th>Mobile</th><th>Book</th></tr>
+            </thead>
+            <tbody id="searchResults"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- All Appointments for Selected Date -->
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+        <h2 style="margin:0;">Appointments</h2>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <label for="apptDateFilter" style="margin:0;">Date:</label>
+          <input id="apptDateFilter" type="date" style="width:auto;" />
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Patient</th>
+              <th>Dept</th>
+              <th>Type</th>
+              <th>Token</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="appointmentsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/receptionist.js"></script>
+</body>
+</html>

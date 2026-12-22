@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X Clinic — Staff Login</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="card">
+      <h1 style="margin-top:0;">X Clinic</h1>
+      <p class="muted">Staff portal — sign in with your Staff ID and password.</p>
+
+      <div id="loginAlert" class="alert alert-error"></div>
+
+      <form id="loginForm">
+        <div style="margin-bottom:10px;">
+          <label for="staffId">Staff ID</label>
+          <input id="staffId" type="text" placeholder="e.g. REC001, DOC001, DOC002" required autocomplete="username" />
+        </div>
+        <div style="margin-bottom:14px;">
+          <label for="password">Password</label>
+          <input id="password" type="password" required autocomplete="current-password" />
+        </div>
+        <button type="submit" id="loginBtn" style="width:100%;">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    (async function () {
+      const profile = await getCurrentStaffProfile();
+      if (profile) redirectByRole(profile);
+
+      document.getElementById("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const staffId = document.getElementById("staffId").value.trim();
+        const password = document.getElementById("password").value;
+        const btn = document.getElementById("loginBtn");
+        const alertEl = document.getElementById("loginAlert");
+
+        alertEl.classList.remove("show");
+        btn.disabled = true;
+        btn.textContent = "Signing in…";
+
+        try {
+          const profile = await signInWithStaffId(staffId, password);
+          redirectByRole(profile);
+        } catch (err) {
+          alertEl.textContent = err.message || "Sign-in failed.";
+          alertEl.classList.add("show");
+          btn.disabled = false;
+          btn.textContent = "Sign In";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
