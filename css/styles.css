@@ -415,3 +415,27 @@ th {
   .sidebar.open { left: 0; }
   .content { padding: 16px; }
 }
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.back-btn {
+  background: #f1f5f9;
+  color: var(--navy);
+  border: 1px solid #cbd5e1;
+  padding: 6px 12px;
+  min-height: 36px;
+  font-size: 15px;
+  border-radius: 8px;
+}
+
+.back-btn:hover {
+  background: #e2e8f0;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
