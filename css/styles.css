@@ -439,3 +439,147 @@ button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
+/* ===== PHASE 1 MOBILE & LAYOUT OVERRIDES ===== */
+
+/* 1. Side-by-side Physician & Neurologist overview cards */
+#view-dashboard > .grid-2,
+.overview-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin-bottom: 12px !important;
+}
+
+#view-dashboard > .grid-2 > .card,
+.overview-grid > .card {
+  padding: 12px !important;
+  margin-bottom: 0 !important;
+}
+
+#view-dashboard > .grid-2 > .card h2,
+.overview-grid h2 {
+  font-size: 14px !important;
+  line-height: 1.2;
+}
+
+#view-dashboard > .grid-2 .grid-2,
+.overview-stats {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 6px !important;
+  margin-bottom: 10px !important;
+}
+
+#view-dashboard .stat-card {
+  padding: 8px 10px !important;
+}
+
+#view-dashboard .stat-label {
+  font-size: 11px !important;
+  margin-bottom: 2px !important;
+}
+
+#view-dashboard .stat-value {
+  font-size: 20px !important;
+  line-height: 1.1 !important;
+}
+
+#view-dashboard > .grid-2 .btn-sm,
+.overview-grid .btn-sm {
+  width: 100%;
+  padding: 6px 8px !important;
+  font-size: 12px !important;
+  min-height: 34px;
+}
+
+/* 2. Stacked mobile cards for Today's Appointments & Record History */
+.mobile-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.appt-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 12px;
+  background: #ffffff;
+}
+
+.appt-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.appt-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.appt-card-meta {
+  font-size: 12px;
+  color: #6b7280;
+  margin-bottom: 8px;
+}
+
+.appt-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.appt-card-actions .btn,
+.appt-card-actions button,
+.appt-card-actions a {
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+  min-height: 32px;
+  border-radius: 8px;
+}
+
+/* 3. Record History filters */
+.history-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.history-filters input[type="search"] {
+  grid-column: 1 / -1;
+}
+
+/* Hide Close/Open Queue controls if any remain in HTML */
+#btn-toggle-physician,
+#btn-toggle-neuro,
+.queue-toggle-btn {
+  display: none !important;
+}
+
+/* 4. Required asterisk & toggle row for Register form */
+.req {
+  color: #dc2626;
+  margin-left: 2px;
+}
+
+.toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+@media (max-width: 768px) {
+  .table-wrap,
+  .appointments-table-wrap {
+    overflow-x: visible !important;
+  }
+  .hide-on-mobile {
+    display: none !important;
+  }
+}
