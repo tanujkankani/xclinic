@@ -24,6 +24,7 @@
         <button class="nav-item" data-view="physician">Physician</button>
         <button class="nav-item" data-view="neurologist">Neurologist</button>
         <button class="nav-item" data-view="appointments">Today's Appointments</button>
+        <button class="nav-item" data-view="history">Record History</button>
         <button class="nav-item" data-view="settings">Settings</button>
       </nav>
 
@@ -48,13 +49,13 @@
 
         <!-- VIEW: DASHBOARD -->
         <section id="view-dashboard" class="view">
-          <div class="grid-2">
+          <div class="grid-2 overview-grid">
             <div class="card">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-                <h2 style="margin:0;">Physician Overview</h2>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h2 style="margin:0;">Physician</h2>
                 <span id="dash-phy-badge" class="badge badge-open">Open</span>
               </div>
-              <div class="grid-2" style="margin-bottom:14px;">
+              <div class="overview-stats" style="margin-bottom:10px;">
                 <div class="stat-card">
                   <div class="stat-label">Now Serving</div>
                   <div class="stat-value teal" id="dash-phy-current">—</div>
@@ -64,15 +65,15 @@
                   <div class="stat-value" id="dash-phy-waiting">0</div>
                 </div>
               </div>
-              <button class="btn-sm" onclick="switchView('physician')">Open Physician Queue</button>
+              <button class="btn-sm" onclick="switchView('physician')">Open Queue</button>
             </div>
 
             <div class="card">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-                <h2 style="margin:0;">Neurologist Overview</h2>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h2 style="margin:0;">Neurologist</h2>
                 <span id="dash-neuro-badge" class="badge badge-open">Open</span>
               </div>
-              <div class="grid-2" style="margin-bottom:14px;">
+              <div class="overview-stats" style="margin-bottom:10px;">
                 <div class="stat-card">
                   <div class="stat-label">Now Serving</div>
                   <div class="stat-value teal" id="dash-neuro-current">—</div>
@@ -82,7 +83,7 @@
                   <div class="stat-value" id="dash-neuro-waiting">0</div>
                 </div>
               </div>
-              <button class="btn-sm" onclick="switchView('neurologist')">Open Neurologist Queue</button>
+              <button class="btn-sm" onclick="switchView('neurologist')">Open Queue</button>
             </div>
           </div>
 
@@ -95,7 +96,7 @@
             </div>
           </div>
 
-          <!-- DIRECT TODAY'S APPOINTMENTS ON DASHBOARD -->
+          <!-- TODAY'S APPOINTMENTS ON DASHBOARD (CARDS ON MOBILE, NO HORIZONTAL SCROLL) -->
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
               <h2 style="margin:0;">Today's Appointments</h2>
@@ -108,7 +109,7 @@
                 <button class="btn-outline btn-sm" onclick="switchView('appointments')">Full View</button>
               </div>
             </div>
-            <div class="table-scroll">
+            <div class="table-scroll responsive-cards">
               <table>
                 <thead>
                   <tr><th>Patient</th><th>Dept</th><th>Token</th><th>Status</th><th>Actions</th></tr>
@@ -154,6 +155,23 @@
                   <label for="pEmergency">Emergency Contact</label>
                   <input id="pEmergency" />
                 </div>
+                <div>
+                  <label for="regApptDate">Appointment Date *</label>
+                  <input id="regApptDate" type="date" required />
+                </div>
+                <div>
+                  <label for="regDepartment">Department *</label>
+                  <select id="regDepartment" required>
+                    <option value="Physician">Physician</option>
+                    <option value="Neurologist">Neurologist</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="regDoctor">Select Doctor *</label>
+                  <select id="regDoctor" required>
+                    <option value="">Select Doctor (Required)</option>
+                  </select>
+                </div>
               </div>
 
               <div style="margin-top:14px;">
@@ -164,15 +182,8 @@
               <div class="stat-card" style="margin-top:16px;">
                 <label class="checkbox-row" style="margin:0;">
                   <input type="checkbox" id="allotTokenNow" />
-                  Allot token now (optional — leave unchecked for call-in / future visits)
+                  Allocate token immediately (optional — leave unchecked for call-in / future visits)
                 </label>
-                <div id="regDeptWrap" class="hidden" style="margin-top:12px;max-width:300px;">
-                  <label for="regDepartment">Department *</label>
-                  <select id="regDepartment">
-                    <option value="Physician">Physician</option>
-                    <option value="Neurologist">Neurologist</option>
-                  </select>
-                </div>
               </div>
 
               <div class="btn-row" style="margin-top:16px;">
@@ -190,7 +201,7 @@
               <input id="searchInput" placeholder="Press / to search by name, XCP ID, or mobile…" />
               <button id="searchBtn" type="button">Search</button>
             </div>
-            <div class="table-scroll">
+            <div class="table-scroll responsive-cards">
               <table>
                 <thead>
                   <tr><th>ID</th><th>Name</th><th>Mobile</th><th>Book Department</th></tr>
@@ -201,14 +212,13 @@
           </div>
         </section>
 
-        <!-- VIEW: PHYSICIAN (ONLY PHYSICIAN) -->
+        <!-- VIEW: PHYSICIAN (NO CLOSE/REOPEN QUEUE) -->
         <section id="view-physician" class="view hidden">
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
               <h2 style="margin:0;">Physician Queue</h2>
-              <span id="badge-Physician" class="badge badge-open">Open</span>
             </div>
-            <div class="grid-4" style="margin-bottom:16px;">
+            <div class="grid-2" style="margin-bottom:16px;">
               <div class="stat-card">
                 <div class="stat-label">Current Token</div>
                 <div class="stat-value teal" id="current-Physician">—</div>
@@ -220,10 +230,8 @@
             </div>
             <div class="btn-row" style="margin-bottom:16px;">
               <button id="callNext-Physician" onclick="callNext('Physician', this)">Call Next</button>
-              <button class="btn-warning" id="close-Physician" onclick="toggleQueueClosed('Physician', true, this)">Close Queue</button>
-              <button class="btn-success hidden" id="reopen-Physician" onclick="toggleQueueClosed('Physician', false, this)">Reopen Queue</button>
             </div>
-            <div class="table-scroll">
+            <div class="table-scroll responsive-cards">
               <table>
                 <thead>
                   <tr><th>Token</th><th>Patient</th><th>Status</th><th>Est. Wait</th><th>Actions</th></tr>
@@ -234,14 +242,13 @@
           </div>
         </section>
 
-        <!-- VIEW: NEUROLOGIST (ONLY NEUROLOGIST) -->
+        <!-- VIEW: NEUROLOGIST (NO CLOSE/REOPEN QUEUE) -->
         <section id="view-neurologist" class="view hidden">
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
               <h2 style="margin:0;">Neurologist Queue</h2>
-              <span id="badge-Neurologist" class="badge badge-open">Open</span>
             </div>
-            <div class="grid-4" style="margin-bottom:16px;">
+            <div class="grid-2" style="margin-bottom:16px;">
               <div class="stat-card">
                 <div class="stat-label">Current Token</div>
                 <div class="stat-value teal" id="current-Neurologist">—</div>
@@ -253,10 +260,8 @@
             </div>
             <div class="btn-row" style="margin-bottom:16px;">
               <button id="callNext-Neurologist" onclick="callNext('Neurologist', this)">Call Next</button>
-              <button class="btn-warning" id="close-Neurologist" onclick="toggleQueueClosed('Neurologist', true, this)">Close Queue</button>
-              <button class="btn-success hidden" id="reopen-Neurologist" onclick="toggleQueueClosed('Neurologist', false, this)">Reopen Queue</button>
             </div>
-            <div class="table-scroll">
+            <div class="table-scroll responsive-cards">
               <table>
                 <thead>
                   <tr><th>Token</th><th>Patient</th><th>Status</th><th>Est. Wait</th><th>Actions</th></tr>
@@ -282,7 +287,7 @@
                 <button class="btn-outline btn-sm" onclick="exportTodayCsv()">Export CSV</button>
               </div>
             </div>
-            <div class="table-scroll">
+            <div class="table-scroll responsive-cards">
               <table>
                 <thead>
                   <tr><th>Patient</th><th>Dept</th><th>Type</th><th>Token</th><th>Status</th><th>Actions</th></tr>
@@ -290,6 +295,26 @@
                 <tbody id="appointmentsBody"></tbody>
               </table>
             </div>
+          </div>
+        </section>
+
+        <!-- VIEW: RECORD HISTORY -->
+        <section id="view-history" class="view hidden">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+              <h2 style="margin:0;">Record History</h2>
+              <button type="button" class="btn-outline btn-sm" id="exportHistoryCsvBtn">Export CSV</button>
+            </div>
+            <div class="history-filters">
+              <input id="historySearch" type="search" placeholder="Search name, XCP ID or phone…" />
+              <input id="historyDate" type="date" />
+              <select id="historyDept">
+                <option value="ALL">All Departments</option>
+                <option value="Physician">Physician</option>
+                <option value="Neurologist">Neurologist</option>
+              </select>
+            </div>
+            <div id="historyList" class="mobile-card-list"></div>
           </div>
         </section>
 
