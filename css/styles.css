@@ -583,3 +583,76 @@ button:disabled {
     display: none !important;
   }
 }
+/* ===== MOBILE STACKED CARDS FOR .responsive-cards ===== */
+@media (max-width: 768px) {
+  .table-scroll.responsive-cards {
+    overflow-x: visible !important;
+  }
+
+  .responsive-cards table,
+  .responsive-cards tbody,
+  .responsive-cards tr,
+  .responsive-cards td {
+    display: block !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .responsive-cards thead {
+    display: none !important;
+  }
+
+  .responsive-cards tr {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+
+  .responsive-cards td {
+    border: none !important;
+    padding: 4px 0 !important;
+    display: flex !important;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    white-space: normal !important;
+  }
+
+  .responsive-cards td[data-label]::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 600;
+    color: #6b7280;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  /* Actions row: full-width wrapped buttons, no label needed */
+  .responsive-cards td[data-label="Actions"],
+  .responsive-cards td[data-label="Book"] {
+    display: block !important;
+    padding-top: 8px !important;
+    margin-top: 6px;
+    border-top: 1px solid #f3f4f6 !important;
+  }
+
+  .responsive-cards td[data-label="Actions"]::before,
+  .responsive-cards td[data-label="Book"]::before {
+    display: none !important;
+  }
+
+  .responsive-cards td .btn-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  .responsive-cards td .btn-row button {
+    padding: 6px 10px !important;
+    font-size: 12px !important;
+    min-height: 32px;
+  }
+}
