@@ -96,7 +96,7 @@ const VIEW_TITLES = {
   document.getElementById("passwordForm")?.addEventListener("submit", handlePasswordChange);
 
   await loadSettings();
-  await Promise.all([loadDoctors(), loadQueues(), loadAppointments(), loadHistory()]);
+  await Promise.all([loadQueues(), loadAppointments(), loadHistory()]);
   subscribeRealtime();
 })();
 
@@ -131,36 +131,8 @@ function subscribeRealtime() {
     .subscribe();
 }
 
-async function loadDoctors() {
-  const select = document.getElementById("regDoctor");
-  if (!select) return;
-
-  const { data, error } = await sb
-    .from("staff_profiles")
-    .select("id, full_name, staff_id")
-    .eq("role", "doctor")
-    .order("full_name", { ascending: true });
-
-  if (error) {
-    console.warn("Could not load doctors:", error.message);
-    return;
-  }
-
-  select.innerHTML =
-    `<option value="">Select Doctor (Required)</option>` +
-    (data || [])
-      .map((d) => `<option value="${d.id}">${escapeHtml(d.full_name || d.staff_id)}</option>`)
-      .join("");
-}
-
 async function registerPatient(e) {
   e.preventDefault();
-
-  const doctorId = document.getElementById("regDoctor")?.value || "";
-  if (!doctorId) {
-    showAlert("globalAlert", "Please select a doctor before saving.", "error");
-    return;
-  }
 
   const apptDate = document.getElementById("regApptDate")?.value || todayIST();
   const department = document.getElementById("regDepartment")?.value || "Physician";
