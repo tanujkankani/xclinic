@@ -1,12 +1,18 @@
 let currentStaff = null;
-let clinicSettings = null;
-let activeView = "dashboard";
 let selectedDate = todayIST();
-let apptDeptFilter = "ALL";
-let dashDeptFilter = "ALL";
-let lastCurrentToken = { Physician: null, Neurologist: null };
-let appointmentsCache = [];
-let todayDashCache = [];
+let allTodayAppointments = [];
+let cachedHistoryRows = [];
+let currentView = "dashboard";
+
+let clinicSettings = {
+  clinic_name: "X Clinic",
+  phy_avg_mins: 10,
+  neuro_avg_mins: 15,
+  phy_wa_template:
+    "*{clinic_name}*\nHello {patient_name} ({patient_code})\nDepartment: {department}\nToken: #{token}\nTrack live: {track_link}",
+  neuro_wa_template:
+    "*{clinic_name}*\nHello {patient_name} ({patient_code})\nDepartment: {department}\nToken: #{token}\nTrack live: {track_link}"
+};
 
 const VIEW_TITLES = {
   dashboard: "Dashboard",
@@ -15,29 +21,9 @@ const VIEW_TITLES = {
   physician: "Physician Queue",
   neurologist: "Neurologist Queue",
   appointments: "Today's Appointments",
+  history: "Record History",
   settings: "Settings"
 };
-
-const DEFAULT_WA_TEMPLATE =
-  "Hello {patient_name},\n\n" +
-  "Welcome to *{clinic_name}*! Your appointment is confirmed.\n" +
-  "• Department: {department}\n" +
-  "• Patient ID: {patient_code}\n" +
-  "• Token Number: *#{token}*\n\n" +
-  "Track your live queue status here:\n{track_link}\n\n" +
-  "Thank you!";
-
-function setBtnBusy(btn, busy, busyText = "Working…") {
-  if (!btn) return;
-  if (busy) {
-    btn.dataset.origText = btn.textContent;
-    btn.textContent = busyText;
-    btn.disabled = true;
-  } else {
-    btn.textContent = btn.dataset.origText || btn.textContent;
-    btn.disabled = false;
-  }
-}
 
 (async function init() {
   currentStaff = await requireRole("receptionist");
@@ -45,253 +31,184 @@ function setBtnBusy(btn, busy, busyText = "Working…") {
 
   document.getElementById("staffLabel").textContent =
     `${currentStaff.full_name} (${currentStaff.staff_id})`;
-  document.getElementById("todayLabel").textContent = `Today (IST): ${todayIST()}`;
+  document.getElementById("todayLabel").textContent = todayIST();
   document.getElementById("logoutBtn").addEventListener("click", signOut);
 
-  document.getElementById("menuToggle").addEventListener("click", () => {
-    document.getElementById("sidebar").classList.toggle("open");
-  });
-
-  document.getElementById("backBtn").addEventListener("click", () => {
-    if (window.history.state && window.history.state.view && window.history.state.view !== "dashboard") {
-      window.history.back();
-    } else {
-      switchView("dashboard");
-    }
-  });
-
+  // Sidebar navigation & mobile menu
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.addEventListener("click", () => {
       switchView(btn.dataset.view);
-      document.getElementById("sidebar").classList.remove("open");
+      document.getElementById("sidebar")?.classList.remove("open");
     });
   });
 
-  // Wire browser & phone hardware Back button
-  const initialView = (window.location.hash || "#dashboard").replace("#", "");
-  const startView = VIEW_TITLES[initialView] ? initialView : "dashboard";
-  window.history.replaceState({ view: startView }, "", `#${startView}`);
-
-  window.addEventListener("popstate", (e) => {
-    const targetView = e.state?.view || "dashboard";
-    switchView(targetView, true);
+  document.getElementById("menuToggle")?.addEventListener("click", () => {
+    document.getElementById("sidebar")?.classList.toggle("open");
   });
 
-  // Keyboard shortcut "/" to focus search
+  document.getElementById("backBtn")?.addEventListener("click", () => {
+    switchView("dashboard");
+  });
+
+  // Keyboard shortcut: "/" jumps to Search & Book
   document.addEventListener("keydown", (e) => {
-    if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
+    if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
       e.preventDefault();
       switchView("search");
-      document.getElementById("searchInput").focus();
+      document.getElementById("searchInput")?.focus();
     }
   });
 
-  document.getElementById("allotTokenNow").addEventListener("change", (e) => {
-    document.getElementById("regDeptWrap").classList.toggle("hidden", !e.target.checked);
-  });
+  // Date & department filters
+  const dateInput = document.getElementById("apptDateFilter");
+  if (dateInput) {
+    dateInput.value = selectedDate;
+    dateInput.addEventListener("change", () => {
+      selectedDate = dateInput.value || todayIST();
+      loadAppointments();
+    });
+  }
 
-  document.getElementById("patientForm").addEventListener("submit", registerPatient);
-  document.getElementById("searchBtn").addEventListener("click", searchPatients);
-  document.getElementById("searchInput").addEventListener("keydown", (e) => {
+  document.getElementById("apptDeptFilter")?.addEventListener("change", renderAppointmentsTable);
+  document.getElementById("dashDeptFilter")?.addEventListener("change", renderDashboardAppointments);
+
+  // Register form defaults
+  const regDate = document.getElementById("regApptDate");
+  if (regDate) regDate.value = todayIST();
+  document.getElementById("patientForm")?.addEventListener("submit", registerPatient);
+
+  // Search form
+  document.getElementById("searchBtn")?.addEventListener("click", searchPatients);
+  document.getElementById("searchInput")?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") searchPatients();
   });
 
-  document.getElementById("dashDeptFilter").addEventListener("change", (e) => {
-    dashDeptFilter = e.target.value;
-    renderDashAppointments();
+  // History filters & export
+  ["historySearch", "historyDate", "historyDept"].forEach((id) => {
+    const el = document.getElementById(id);
+    el?.addEventListener("input", renderHistoryList);
+    el?.addEventListener("change", renderHistoryList);
   });
+  document.getElementById("exportHistoryCsvBtn")?.addEventListener("click", exportHistoryCsv);
 
-  const dateInput = document.getElementById("apptDateFilter");
-  dateInput.value = selectedDate;
-  dateInput.addEventListener("change", () => {
-    selectedDate = dateInput.value || todayIST();
-    loadAppointments();
-  });
+  // Settings & password forms
+  document.getElementById("settingsForm")?.addEventListener("submit", saveSettings);
+  document.getElementById("passwordForm")?.addEventListener("submit", handlePasswordChange);
 
-  document.getElementById("apptDeptFilter").addEventListener("change", (e) => {
-    apptDeptFilter = e.target.value;
-    renderAppointmentsTable();
-  });
-
-  document.getElementById("settingsForm").addEventListener("submit", saveSettings);
-  document.getElementById("passwordForm").addEventListener("submit", handleChangePassword);
-
-  switchView(startView, true);
+  await loadSettings();
+  await Promise.all([loadDoctors(), loadQueues(), loadAppointments(), loadHistory()]);
   subscribeRealtime();
 })();
 
-function switchView(view, fromHistory = false) {
+function switchView(view) {
   if (!VIEW_TITLES[view]) view = "dashboard";
-  activeView = view;
+  currentView = view;
 
-  document.querySelectorAll(".view").forEach((el) => el.classList.add("hidden"));
+  document.querySelectorAll(".view").forEach((s) => s.classList.add("hidden"));
   document.getElementById(`view-${view}`)?.classList.remove("hidden");
 
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
 
-  document.getElementById("pageTitle").textContent = VIEW_TITLES[view] || view;
-  document.getElementById("backBtn").classList.toggle("hidden", view === "dashboard");
-  document.getElementById("sidebar").classList.remove("open");
+  const titleEl = document.getElementById("pageTitle");
+  if (titleEl) titleEl.textContent = VIEW_TITLES[view];
 
-  if (!fromHistory) {
-    const currentHash = window.location.hash.replace("#", "");
-    if (currentHash !== view) {
-      window.history.pushState({ view }, "", `#${view}`);
-    }
-  }
+  const backBtn = document.getElementById("backBtn");
+  if (backBtn) backBtn.classList.toggle("hidden", view === "dashboard");
 
-  if (view === "dashboard") {
-    loadDashboardSummary();
-    loadDashAppointments();
-  }
-  if (view === "physician") loadDepartmentQueue("Physician");
-  if (view === "neurologist") loadDepartmentQueue("Neurologist");
+  if (view === "history") loadHistory();
   if (view === "appointments") loadAppointments();
-  if (view === "settings") populateSettingsForm();
+  if (view === "dashboard" || view === "physician" || view === "neurologist") loadQueues();
 }
 
 function subscribeRealtime() {
   sb.channel("reception-live")
-    .on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, (payload) => {
-      const dept = payload.new?.department || payload.old?.department;
-      if (activeView === "dashboard") {
-        loadDashboardSummary();
-        loadDashAppointments();
-      }
-      if (activeView === "physician" && (!dept || dept === "Physician")) loadDepartmentQueue("Physician");
-      if (activeView === "neurologist" && (!dept || dept === "Neurologist")) loadDepartmentQueue("Neurologist");
-      if (activeView === "appointments") loadAppointments();
-    })
-    .on("postgres_changes", { event: "*", schema: "public", table: "daily_token_counters" }, () => {
-      if (activeView === "dashboard") loadDashboardSummary();
-      if (activeView === "physician") loadDepartmentQueue("Physician");
-      if (activeView === "neurologist") loadDepartmentQueue("Neurologist");
+    .on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, () => {
+      loadQueues();
+      loadAppointments();
     })
     .subscribe();
 }
 
-async function loadDashboardSummary() {
-  const { data, error } = await sb.rpc("get_dashboard_summary");
-  if (error) {
-    showAlert("globalAlert", error.message, "error");
-    return;
-  }
-  clinicSettings = data.settings;
-  document.getElementById("sidebarClinicName").textContent = clinicSettings.clinic_name || "X Clinic";
+async function loadDoctors() {
+  const select = document.getElementById("regDoctor");
+  if (!select) return;
 
-  const setCard = (prefix, info) => {
-    document.getElementById(`dash-${prefix}-current`).textContent = info.current_token ? `#${info.current_token}` : "—";
-    document.getElementById(`dash-${prefix}-waiting`).textContent = info.waiting_count;
-    const badge = document.getElementById(`dash-${prefix}-badge`);
-    badge.textContent = info.is_closed ? "Closed" : "Open";
-    badge.className = `badge ${info.is_closed ? "badge-closed" : "badge-open"}`;
-  };
-  setCard("phy", data.Physician);
-  setCard("neuro", data.Neurologist);
-}
-
-async function loadDashAppointments() {
   const { data, error } = await sb
-    .from("appointments")
-    .select("*, patients(patient_code, full_name, mobile)")
-    .eq("appointment_date", todayIST())
-    .order("created_at", { ascending: false })
-    .limit(50);
+    .from("staff_profiles")
+    .select("id, full_name, staff_id")
+    .eq("role", "doctor")
+    .order("full_name", { ascending: true });
 
   if (error) {
-    showAlert("globalAlert", error.message, "error");
-    return;
-  }
-  todayDashCache = data || [];
-  renderDashAppointments();
-}
-
-function renderDashAppointments() {
-  const tbody = document.getElementById("dashAppointmentsBody");
-  const rows = dashDeptFilter === "ALL"
-    ? todayDashCache
-    : todayDashCache.filter((a) => a.department === dashDeptFilter);
-
-  if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="5" class="muted">No appointments recorded today.</td></tr>`;
+    console.warn("Could not load doctors:", error.message);
     return;
   }
 
-  tbody.innerHTML = rows.map((a) => `
-    <tr>
-      <td><strong>${escapeHtml(a.patients?.full_name)}</strong><br><span class="muted">${escapeHtml(a.patients?.patient_code)}</span></td>
-      <td>${escapeHtml(a.department)}</td>
-      <td>${a.token_number ? `<strong>#${a.token_number}</strong>` : "—"}</td>
-      <td><span class="badge ${statusBadgeClass(a.status)}">${escapeHtml(a.status)}</span></td>
-      <td>
-        <div class="btn-row">
-          ${!a.token_number && ["Booked", "Checked In"].includes(a.status)
-            ? `<button class="btn-sm" onclick="issueToken('${a.id}', this)">Issue Token</button>` : ""}
-          ${a.tracking_token ? `<button class="btn-sm btn-outline" onclick="openWhatsAppForRow('${a.id}', this)">WhatsApp</button>` : ""}
-          ${a.token_number ? `<button class="btn-sm btn-neutral" onclick="printSlipForRow('${escapeHtml(a.department)}','${a.token_number}','${escapeHtml(a.patients?.patient_code)}','${a.appointment_date}')">Print</button>` : ""}
-        </div>
-      </td>
-    </tr>
-  `).join("");
+  select.innerHTML =
+    `<option value="">Select Doctor (Required)</option>` +
+    (data || [])
+      .map((d) => `<option value="${d.id}">${escapeHtml(d.full_name || d.staff_id)}</option>`)
+      .join("");
 }
 
 async function registerPatient(e) {
   e.preventDefault();
-  const btn = document.getElementById("savePatientBtn");
-  setBtnBusy(btn, true, "Saving…");
 
-  try {
-    const payload = {
-      full_name: document.getElementById("pName").value.trim(),
-      mobile: document.getElementById("pMobile").value.trim(),
-      age: document.getElementById("pAge").value ? Number(document.getElementById("pAge").value) : null,
-      dob: document.getElementById("pDob").value || null,
-      gender: document.getElementById("pGender").value,
-      emergency_contact: document.getElementById("pEmergency").value.trim() || null,
-      address: document.getElementById("pAddress").value.trim() || null,
+  const doctorId = document.getElementById("regDoctor")?.value || "";
+  if (!doctorId) {
+    showAlert("globalAlert", "Please select a doctor before saving.", "error");
+    return;
+  }
+
+  const apptDate = document.getElementById("regApptDate")?.value || todayIST();
+  const department = document.getElementById("regDepartment")?.value || "Physician";
+  const allotNow = Boolean(document.getElementById("allotTokenNow")?.checked);
+
+  const payload = {
+    full_name: document.getElementById("pName").value.trim(),
+    mobile: document.getElementById("pMobile").value.trim(),
+    age: document.getElementById("pAge").value ? Number(document.getElementById("pAge").value) : null,
+    dob: document.getElementById("pDob").value || null,
+    gender: document.getElementById("pGender").value,
+    emergency_contact: document.getElementById("pEmergency").value.trim() || null,
+    address: document.getElementById("pAddress").value.trim() || null,
+    created_by: currentStaff.id
+  };
+
+  const { data: patient, error: pErr } = await sb.from("patients").insert(payload).select().single();
+  if (pErr) {
+    showAlert("globalAlert", pErr.message, "error");
+    return;
+  }
+
+  const { data: appt, error: aErr } = await sb
+    .from("appointments")
+    .insert({
+      patient_id: patient.id,
+      department,
+      appointment_date: apptDate,
+      is_walk_in: allotNow && apptDate === todayIST(),
+      status: allotNow && apptDate === todayIST() ? "Checked In" : "Booked",
       created_by: currentStaff.id
-    };
+    })
+    .select()
+    .single();
 
-    const allotNow = document.getElementById("allotTokenNow").checked;
-    const dept = document.getElementById("regDepartment").value;
+  if (aErr) {
+    showAlert("globalAlert", `Patient saved (${patient.patient_code}), but booking failed: ${aErr.message}`, "error");
+    return;
+  }
 
-    const { data: patient, error } = await sb.from("patients").insert(payload).select().single();
-    if (error) {
-      showAlert("globalAlert", error.message, "error");
-      return;
-    }
+  e.target.reset();
+  document.getElementById("regApptDate").value = todayIST();
 
-    e.target.reset();
-    document.getElementById("regDeptWrap").classList.add("hidden");
-
-    if (!allotNow) {
-      showAlert("globalAlert", `Registered ${patient.full_name} (${patient.patient_code}). No token allotted yet.`);
-      return;
-    }
-
-    const { data: appt, error: aErr } = await sb
-      .from("appointments")
-      .insert({
-        patient_id: patient.id,
-        department: dept,
-        appointment_date: todayIST(),
-        is_walk_in: true,
-        status: "Checked In",
-        created_by: currentStaff.id
-      })
-      .select()
-      .single();
-
-    if (aErr) {
-      showAlert("globalAlert", `Patient saved, but booking failed: ${aErr.message}`, "error");
-      return;
-    }
-
+  if (allotNow && apptDate === todayIST()) {
     await issueToken(appt.id);
-  } finally {
-    setBtnBusy(btn, false);
+  } else {
+    showAlert("globalAlert", `Registered ${patient.full_name} (${patient.patient_code}) for ${department} on ${apptDate}.`);
+    await Promise.all([loadQueues(), loadAppointments(), loadHistory()]);
   }
 }
 
@@ -302,6 +219,7 @@ async function searchPatients() {
     tbody.innerHTML = "";
     return;
   }
+
   const safe = q.replace(/,/g, "");
   const { data, error } = await sb
     .from("patients")
@@ -314,20 +232,22 @@ async function searchPatients() {
     showAlert("globalAlert", error.message, "error");
     return;
   }
+
   if (!data.length) {
     tbody.innerHTML = `<tr><td colspan="4" class="muted">No matching patients.</td></tr>`;
     return;
   }
+
   tbody.innerHTML = data.map((p) => `
     <tr>
-      <td><strong>${escapeHtml(p.patient_code)}</strong></td>
-      <td>${escapeHtml(p.full_name)}</td>
-      <td>${escapeHtml(p.mobile)}</td>
-      <td>
-        <div class="btn-row">
-          <button class="btn-sm" onclick="bookAppointment('${p.id}','Physician',true,null,this)">Physician (Book)</button>
-          <button class="btn-sm btn-neutral" onclick="bookAppointment('${p.id}','Neurologist',true,null,this)">Neurologist (Book)</button>
-          <button class="btn-sm btn-outline" onclick="bookFuturePrompt('${p.id}')">Future Date</button>
+      <td data-label="ID"><strong>${escapeHtml(p.patient_code)}</strong></td>
+      <td data-label="Name">${escapeHtml(p.full_name)}</td>
+      <td data-label="Mobile">${escapeHtml(p.mobile)}</td>
+      <td data-label="Book">
+        <div class="btn-row" style="margin:0;">
+          <button class="btn-sm" onclick="bookAppointment('${p.id}', 'Physician', true)">+ Phy Walk-in</button>
+          <button class="btn-sm btn-neutral" onclick="bookAppointment('${p.id}', 'Neurologist', true)">+ Neuro Walk-in</button>
+          <button class="btn-sm btn-outline" onclick="bookFuturePrompt('${p.id}')">Future</button>
         </div>
       </td>
     </tr>
@@ -342,178 +262,179 @@ async function bookFuturePrompt(patientId) {
   await bookAppointment(patientId, dept.trim(), false, date.trim());
 }
 
-async function bookAppointment(patientId, department, isWalkIn, dateOverride, btn) {
-  setBtnBusy(btn, true, "Booking…");
-  try {
-    const apptDate = dateOverride || todayIST();
-    const { error } = await sb
-      .from("appointments")
-      .insert({
-        patient_id: patientId,
-        department,
-        appointment_date: apptDate,
-        is_walk_in: isWalkIn,
-        status: isWalkIn ? "Checked In" : "Booked",
-        created_by: currentStaff.id
-      });
+async function bookAppointment(patientId, department, isWalkIn, dateOverride) {
+  const apptDate = dateOverride || todayIST();
+  const { data, error } = await sb
+    .from("appointments")
+    .insert({
+      patient_id: patientId,
+      department,
+      appointment_date: apptDate,
+      is_walk_in: isWalkIn,
+      status: isWalkIn ? "Checked In" : "Booked",
+      created_by: currentStaff.id
+    })
+    .select()
+    .single();
 
-    if (error) {
-      showAlert("globalAlert", error.message, "error");
-      return;
-    }
-    showAlert("globalAlert", `Booked ${department} appointment for ${apptDate}. Issue token when patient arrives.`);
-    if (activeView === "appointments") loadAppointments();
-    if (activeView === "dashboard") loadDashAppointments();
-  } finally {
-    setBtnBusy(btn, false);
-  }
-}
-
-async function issueToken(appointmentId, btn) {
-  setBtnBusy(btn, true, "Issuing…");
-  try {
-    const { data, error } = await sb.rpc("assign_token", { p_appointment_id: appointmentId });
-    if (error) {
-      showAlert("globalAlert", error.message, "error");
-      return;
-    }
-    showAlert("globalAlert", `Token #${data.token_number} allotted for ${data.department}.`);
-    if (activeView === "physician" && data.department === "Physician") loadDepartmentQueue("Physician");
-    if (activeView === "neurologist" && data.department === "Neurologist") loadDepartmentQueue("Neurologist");
-    if (activeView === "appointments") loadAppointments();
-    if (activeView === "dashboard") {
-      loadDashboardSummary();
-      loadDashAppointments();
-    }
-  } finally {
-    setBtnBusy(btn, false);
-  }
-}
-
-async function loadDepartmentQueue(dept) {
-  const { data, error } = await sb.rpc("get_department_queue", { p_department: dept });
   if (error) {
     showAlert("globalAlert", error.message, "error");
     return;
   }
 
-  if (lastCurrentToken[dept] !== null && data.current_token && data.current_token !== lastCurrentToken[dept]) {
-    playCallChime();
+  if (isWalkIn && apptDate === todayIST()) {
+    await issueToken(data.id);
+  } else {
+    showAlert("globalAlert", `Booked ${department} appointment for ${apptDate}.`);
+    await loadAppointments();
   }
-  lastCurrentToken[dept] = data.current_token;
+}
 
-  document.getElementById(`current-${dept}`).textContent = data.current_token ? `#${data.current_token}` : "—";
-  document.getElementById(`waiting-${dept}`).textContent = data.waiting_count;
+async function issueToken(appointmentId) {
+  const { data, error } = await sb.rpc("assign_token", { p_appointment_id: appointmentId });
+  if (error) {
+    showAlert("globalAlert", error.message, "error");
+    return;
+  }
+  const tokenNum = data?.token_number ?? "-";
+  showAlert("globalAlert", `Token #${tokenNum} assigned for ${data?.department || "queue"}.`);
+  await Promise.all([loadQueues(), loadAppointments(), loadHistory()]);
+}
 
-  const badge = document.getElementById(`badge-${dept}`);
-  badge.textContent = data.is_closed ? "Closed" : "Open";
-  badge.className = `badge ${data.is_closed ? "badge-closed" : "badge-open"}`;
-  document.getElementById(`close-${dept}`).classList.toggle("hidden", data.is_closed);
-  document.getElementById(`reopen-${dept}`).classList.toggle("hidden", !data.is_closed);
+async function updateStatus(appointmentId, status) {
+  const { error } = await sb.from("appointments").update({ status }).eq("id", appointmentId);
+  if (error) {
+    showAlert("globalAlert", error.message, "error");
+    return;
+  }
+  await Promise.all([loadQueues(), loadAppointments(), loadHistory()]);
+}
 
-  const tbody = document.getElementById(`tbody-${dept}`);
-  const activeRows = (data.items || []).filter((r) => ["Waiting", "In Consultation", "No Show"].includes(r.status));
-  if (!activeRows.length) {
-    tbody.innerHTML = `<tr><td colspan="5" class="muted">No active tokens in ${dept}.</td></tr>`;
+async function callNext(department, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const { data, error } = await sb.rpc("call_next_token", { p_department: department });
+    if (error) {
+      showAlert("globalAlert", error.message, "error");
+      return;
+    }
+    if (!data || data.ok === false || data.token_number == null) {
+      showAlert("globalAlert", data?.message || `No waiting tokens in ${department}.`, "error");
+      return;
+    }
+    showAlert("globalAlert", `Now serving Token #${data.token_number} (${department}).`);
+    await Promise.all([loadQueues(), loadAppointments(), loadHistory()]);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function loadQueues() {
+  const today = todayIST();
+  const { data: appts, error } = await sb
+    .from("appointments")
+    .select("*, patients(patient_code, full_name, mobile)")
+    .eq("appointment_date", today)
+    .order("token_number", { ascending: true, nullsFirst: false });
+
+  if (error) {
+    showAlert("globalAlert", error.message, "error");
     return;
   }
 
-  let waitIdx = 0;
-  tbody.innerHTML = activeRows.map((a) => {
-    let estText = "—";
-    let isAlmost = false;
-    if (a.status === "Waiting") {
-      estText = `~${waitIdx * data.avg_minutes} min`;
-      isAlmost = waitIdx === 1 || waitIdx === 2;
-      waitIdx += 1;
+  allTodayAppointments = appts || [];
+
+  ["Physician", "Neurologist"].forEach((dept) => {
+    const prefix = dept === "Physician" ? "phy" : "neuro";
+    const avgMins = dept === "Physician"
+      ? Number(clinicSettings.phy_avg_mins || 10)
+      : Number(clinicSettings.neuro_avg_mins || 15);
+
+    const deptAll = allTodayAppointments.filter((a) => a.department === dept);
+    const current = deptAll.find((a) => a.status === "In Consultation" || a.status === "in_consultation");
+    const waiting = deptAll.filter((a) => a.status === "Waiting" || a.status === "waiting");
+
+    const curText = current?.token_number ? `#${current.token_number}` : "—";
+    const waitText = String(waiting.length);
+
+    const dashCur = document.getElementById(`dash-${prefix}-current`);
+    const dashWait = document.getElementById(`dash-${prefix}-waiting`);
+    const qCur = document.getElementById(`current-${dept}`);
+    const qWait = document.getElementById(`waiting-${dept}`);
+    if (dashCur) dashCur.textContent = curText;
+    if (dashWait) dashWait.textContent = waitText;
+    if (qCur) qCur.textContent = curText;
+    if (qWait) qWait.textContent = waitText;
+
+    const tbody = document.getElementById(`tbody-${dept}`);
+    if (!tbody) return;
+
+    const rows = deptAll.filter(
+      (a) => a.token_number && ["Waiting", "In Consultation", "No Show", "waiting", "in_consultation"].includes(a.status)
+    );
+
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="muted">No active tokens.</td></tr>`;
+      return;
     }
-    const rowCls = a.status === "In Consultation" ? "row-serving" : isAlmost ? "row-almost" : "";
-    return `
-      <tr class="${rowCls}">
-        <td><strong>#${a.token_number}</strong></td>
-        <td>
-          ${escapeHtml(a.full_name)} <span class="muted">(${escapeHtml(a.patient_code)})</span>
-          ${isAlmost ? `<br><span class="badge badge-almost">Almost your turn</span>` : ""}
-        </td>
-        <td><span class="badge ${statusBadgeClass(a.status)}">${escapeHtml(a.status)}</span></td>
-        <td>${estText}</td>
-        <td>
-          <div class="btn-row">
-            ${a.status === "Waiting" ? `<button class="btn-sm btn-warning" onclick="updateStatus('${a.id}','No Show','${dept}',this)">Skip</button>` : ""}
-            ${a.status === "No Show" ? `<button class="btn-sm btn-outline" onclick="updateStatus('${a.id}','Waiting','${dept}',this)">Recall</button>` : ""}
-            ${a.status === "In Consultation" ? `<button class="btn-sm btn-success" onclick="updateStatus('${a.id}','Completed','${dept}',this)">Complete</button>` : ""}
-            <button class="btn-sm btn-outline" onclick="openWhatsAppForRow('${a.id}',this)">WhatsApp</button>
-            <button class="btn-sm btn-neutral" onclick="printSlipForRow('${escapeHtml(a.department)}','${a.token_number}','${escapeHtml(a.patient_code)}','${a.appointment_date}')">Print</button>
-          </div>
-        </td>
-      </tr>
-    `;
-  }).join("");
+
+    let waitIdx = 0;
+    tbody.innerHTML = rows.map((a) => {
+      const isWaiting = a.status.toLowerCase() === "waiting";
+      const estWait = isWaiting ? `~${(++waitIdx) * avgMins} mins` : "—";
+      return `
+        <tr>
+          <td data-label="Token"><strong>#${a.token_number}</strong></td>
+          <td data-label="Patient">${escapeHtml(a.patients?.full_name)} <span class="muted">(${escapeHtml(a.patients?.patient_code)})</span></td>
+          <td data-label="Status"><span class="badge ${statusBadgeClass(a.status)}">${escapeHtml(a.status)}</span></td>
+          <td data-label="Est. Wait">${estWait}</td>
+          <td data-label="Actions">
+            <div class="btn-row" style="margin:0;">
+              ${isWaiting ? `<button class="btn-sm btn-warning" onclick="updateStatus('${a.id}','No Show')">Skip</button>` : ""}
+              ${a.status === "No Show" ? `<button class="btn-sm btn-outline" onclick="updateStatus('${a.id}','Waiting')">Recall</button>` : ""}
+              ${a.status.toLowerCase() === "in consultation" || a.status === "in_consultation" ? `<button class="btn-sm btn-success" onclick="updateStatus('${a.id}','Completed')">Complete</button>` : ""}
+              <button class="btn-sm btn-outline" onclick="openWhatsApp('${a.id}')">WhatsApp</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  });
+
+  renderDashboardAppointments();
 }
 
-async function callNext(dept, btn) {
-  setBtnBusy(btn, true, "Calling…");
-  try {
-    const { data, error } = await sb.rpc("call_next_token", { p_department: dept });
-    if (error) {
-      showAlert("globalAlert", error.message, "error");
-      return;
-    }
-    if (!data) {
-      showAlert("globalAlert", `No waiting tokens in ${dept}.`, "error");
-      return;
-    }
-    playCallChime();
-    showAlert("globalAlert", `Now serving Token #${data.token_number} (${dept}).`);
-    loadDepartmentQueue(dept);
-  } finally {
-    setBtnBusy(btn, false);
+function renderDashboardAppointments() {
+  const tbody = document.getElementById("dashAppointmentsBody");
+  if (!tbody) return;
+  const filter = document.getElementById("dashDeptFilter")?.value || "ALL";
+  const rows = allTodayAppointments.filter((a) => filter === "ALL" || a.department === filter);
+
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="muted">No appointments recorded today.</td></tr>`;
+    return;
   }
+
+  tbody.innerHTML = rows.map((a) => `
+    <tr>
+      <td data-label="Patient"><strong>${escapeHtml(a.patients?.full_name)}</strong> <span class="muted">(${escapeHtml(a.patients?.patient_code)})</span></td>
+      <td data-label="Dept">${escapeHtml(a.department)}</td>
+      <td data-label="Token">${a.token_number ? `#${a.token_number}` : "—"}</td>
+      <td data-label="Status"><span class="badge ${statusBadgeClass(a.status)}">${escapeHtml(a.status)}</span></td>
+      <td data-label="Actions">
+        <div class="btn-row" style="margin:0;">
+          ${!a.token_number && ["Booked", "Checked In"].includes(a.status)
+            ? `<button class="btn-sm" onclick="issueToken('${a.id}')">Issue Token</button>` : ""}
+          ${a.tracking_token ? `<button class="btn-sm btn-outline" onclick="openWhatsApp('${a.id}')">WhatsApp</button>` : ""}
+          <button class="btn-sm btn-outline" onclick="window.print()">Print</button>
+          ${["Waiting", "waiting"].includes(a.status) ? `<button class="btn-sm btn-warning" onclick="updateStatus('${a.id}','No Show')">Skip</button>` : ""}
+        </div>
+      </td>
+    </tr>
+  `).join("");
 }
 
-async function updateStatus(appointmentId, status, dept, btn) {
-  setBtnBusy(btn, true, "Updating…");
-  try {
-    const { error } = await sb
-      .from("appointments")
-      .update({ status, updated_at: new Date().toISOString() })
-      .eq("id", appointmentId);
-    if (error) {
-      showAlert("globalAlert", error.message, "error");
-      return;
-    }
-    await sb.rpc("log_audit", {
-      p_action: `status_${status.toLowerCase().replace(/\s+/g, "_")}`,
-      p_department: dept || null,
-      p_appointment_id: appointmentId
-    });
-    if (activeView === "physician" && dept === "Physician") loadDepartmentQueue("Physician");
-    if (activeView === "neurologist" && dept === "Neurologist") loadDepartmentQueue("Neurologist");
-    if (activeView === "appointments") loadAppointments();
-    if (activeView === "dashboard") {
-      loadDashboardSummary();
-      loadDashAppointments();
-    }
-  } finally {
-    setBtnBusy(btn, false);
-  }
-}
-
-async function toggleQueueClosed(dept, closed, btn) {
-  setBtnBusy(btn, true, "Saving…");
-  try {
-    const { error } = await sb.rpc("set_queue_closed", { p_department: dept, p_closed: closed });
-    if (error) {
-      showAlert("globalAlert", error.message, "error");
-      return;
-    }
-    showAlert("globalAlert", `${dept} queue ${closed ? "closed" : "reopened"}.`);
-    loadDepartmentQueue(dept);
-  } finally {
-    setBtnBusy(btn, false);
-  }
-}
-
+let loadedAppointments = [];
 async function loadAppointments() {
   const { data, error } = await sb
     .from("appointments")
@@ -525,15 +446,15 @@ async function loadAppointments() {
     showAlert("globalAlert", error.message, "error");
     return;
   }
-  appointmentsCache = data || [];
+  loadedAppointments = data || [];
   renderAppointmentsTable();
 }
 
 function renderAppointmentsTable() {
   const tbody = document.getElementById("appointmentsBody");
-  const rows = apptDeptFilter === "ALL"
-    ? appointmentsCache
-    : appointmentsCache.filter((a) => a.department === apptDeptFilter);
+  if (!tbody) return;
+  const dept = document.getElementById("apptDeptFilter")?.value || "ALL";
+  const rows = loadedAppointments.filter((a) => dept === "ALL" || a.department === dept);
 
   if (!rows.length) {
     tbody.innerHTML = `<tr><td colspan="6" class="muted">No appointments for ${selectedDate}.</td></tr>`;
@@ -542,140 +463,96 @@ function renderAppointmentsTable() {
 
   tbody.innerHTML = rows.map((a) => `
     <tr>
-      <td>${escapeHtml(a.patients?.full_name)}<br><span class="muted">${escapeHtml(a.patients?.patient_code)}</span></td>
-      <td>${escapeHtml(a.department)}</td>
-      <td>${a.is_walk_in ? "Walk-in" : "Scheduled"}</td>
-      <td>${a.token_number ? `#${a.token_number}` : "—"}</td>
-      <td><span class="badge ${statusBadgeClass(a.status)}">${escapeHtml(a.status)}</span></td>
-      <td>
-        <div class="btn-row">
+      <td data-label="Patient"><strong>${escapeHtml(a.patients?.full_name)}</strong> <span class="muted">(${escapeHtml(a.patients?.patient_code)})</span></td>
+      <td data-label="Dept">${escapeHtml(a.department)}</td>
+      <td data-label="Type">${a.is_walk_in ? "Walk-in" : "Scheduled"}</td>
+      <td data-label="Token">${a.token_number ? `#${a.token_number}` : "—"}</td>
+      <td data-label="Status"><span class="badge ${statusBadgeClass(a.status)}">${escapeHtml(a.status)}</span></td>
+      <td data-label="Actions">
+        <div class="btn-row" style="margin:0;">
           ${!a.token_number && selectedDate === todayIST() && ["Booked", "Checked In"].includes(a.status)
-            ? `<button class="btn-sm" onclick="issueToken('${a.id}',this)">Issue Token</button>` : ""}
-          ${a.tracking_token ? `<button class="btn-sm btn-outline" onclick="openWhatsAppForRow('${a.id}',this)">WhatsApp</button>` : ""}
-          ${a.token_number ? `<button class="btn-sm btn-neutral" onclick="printSlipForRow('${escapeHtml(a.department)}','${a.token_number}','${escapeHtml(a.patients?.patient_code)}','${a.appointment_date}')">Print</button>` : ""}
-          ${["Booked", "Checked In", "Waiting"].includes(a.status)
-            ? `<button class="btn-sm btn-danger" onclick="updateStatus('${a.id}','Cancelled','${a.department}',this)">Cancel</button>` : ""}
+            ? `<button class="btn-sm" onclick="issueToken('${a.id}')">Issue Token</button>` : ""}
+          ${a.tracking_token ? `<button class="btn-sm btn-outline" onclick="openWhatsApp('${a.id}')">WhatsApp</button>` : ""}
+          ${["Booked", "Checked In", "Waiting", "waiting"].includes(a.status)
+            ? `<button class="btn-sm btn-danger" onclick="updateStatus('${a.id}','Cancelled')">Cancel</button>` : ""}
         </div>
       </td>
     </tr>
   `).join("");
 }
 
-async function openWhatsAppForRow(appointmentId, btn) {
-  setBtnBusy(btn, true, "Opening…");
-  try {
-    const { data: a, error } = await sb
-      .from("appointments")
-      .select("*, patients(patient_code, full_name, mobile)")
-      .eq("id", appointmentId)
-      .single();
-    if (error || !a?.tracking_token) {
-      showAlert("globalAlert", "Tracking link not available.", "error");
-      return;
-    }
-    if (!clinicSettings) {
-      const { data: s } = await sb.from("clinic_settings").select("*").eq("id", 1).single();
-      clinicSettings = s;
-    }
-    const clinicName = clinicSettings?.clinic_name || window.X_CLINIC_CONFIG.CLINIC_NAME || "X Clinic";
-    const trackUrl = `${window.X_CLINIC_CONFIG.BASE_URL}/track.html?t=${a.tracking_token}`;
-    const rawTpl = a.department === "Physician"
-      ? clinicSettings?.physician_wa_template
-      : clinicSettings?.neurologist_wa_template;
-
-    const tpl = (rawTpl && rawTpl.includes("{patient_name}")) ? rawTpl : DEFAULT_WA_TEMPLATE;
-
-    const msg = tpl
-      .replaceAll("{clinic_name}", clinicName)
-      .replaceAll("{patient_name}", a.patients.full_name || "Patient")
-      .replaceAll("{patient_code}", a.patients.patient_code || "")
-      .replaceAll("{department}", a.department)
-      .replaceAll("{token}", String(a.token_number))
-      .replaceAll("{track_link}", trackUrl);
-
-    const phone = normalisePhone(a.patients.mobile);
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
-  } finally {
-    setBtnBusy(btn, false);
-  }
-}
-
-function printSlipForRow(department, tokenNumber, patientCode, date) {
-  printTokenSlip({
-    clinicName: clinicSettings?.clinic_name || window.X_CLINIC_CONFIG.CLINIC_NAME,
-    department,
-    tokenNumber,
-    patientCode,
-    date
-  });
-}
-
-async function exportTodayCsv() {
-  const { data, error } = await sb
+async function openWhatsApp(appointmentId) {
+  const { data: a, error } = await sb
     .from("appointments")
-    .select("appointment_date, department, token_number, status, is_walk_in, patients(patient_code, full_name, mobile)")
-    .eq("appointment_date", todayIST())
-    .order("department", { ascending: true })
-    .order("token_number", { ascending: true });
-  if (error) {
-    showAlert("globalAlert", error.message, "error");
+    .select("*, patients(patient_code, full_name, mobile)")
+    .eq("id", appointmentId)
+    .single();
+
+  if (error || !a?.patients?.mobile) {
+    showAlert("globalAlert", "Patient mobile number not available.", "error");
     return;
   }
-  const rows = (data || []).map((a) => [
-    a.appointment_date,
-    a.department,
-    a.token_number || "",
-    a.status,
-    a.is_walk_in ? "Walk-in" : "Scheduled",
-    a.patients?.patient_code || "",
-    a.patients?.full_name || "",
-    a.patients?.mobile || ""
-  ]);
-  exportRowsToCsv(
-    `xclinic-${todayIST()}.csv`,
-    ["Date", "Department", "Token", "Status", "Type", "Patient Code", "Patient Name", "Mobile"],
-    rows
-  );
+
+  const baseUrl = window.X_CLINIC_CONFIG?.BASE_URL || `${location.origin}${location.pathname.replace(/[^/]+$/, "")}`.replace(/\/$/, "");
+  const trackUrl = a.tracking_token ? `${baseUrl}/track.html?t=${a.tracking_token}` : "";
+  const tpl = a.department === "Neurologist" ? clinicSettings.neuro_wa_template : clinicSettings.phy_wa_template;
+
+  const msg = (tpl || "")
+    .replaceAll("{clinic_name}", clinicSettings.clinic_name || "X Clinic")
+    .replaceAll("{patient_name}", a.patients.full_name || "Patient")
+    .replaceAll("{patient_code}", a.patients.patient_code || "")
+    .replaceAll("{department}", a.department || "")
+    .replaceAll("{token}", a.token_number ? String(a.token_number) : "—")
+    .replaceAll("{track_link}", trackUrl);
+
+  const phone = normalisePhone(a.patients.mobile);
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
 }
 
-async function populateSettingsForm() {
-  const { data, error } = await sb.from("clinic_settings").select("*").eq("id", 1).single();
-  if (error) return;
-  clinicSettings = data;
-  document.getElementById("sClinicName").value = data.clinic_name;
-  document.getElementById("sPhyMins").value = data.physician_avg_minutes;
-  document.getElementById("sNeuroMins").value = data.neurologist_avg_minutes;
-  document.getElementById("sPhyWa").value = data.physician_wa_template || DEFAULT_WA_TEMPLATE;
-  document.getElementById("sNeuroWa").value = data.neurologist_wa_template || DEFAULT_WA_TEMPLATE;
+async function loadSettings() {
+  const { data, error } = await sb.from("clinic_settings").select("*").eq("id", 1).maybeSingle();
+  if (!error && data) {
+    clinicSettings = { ...clinicSettings, ...data };
+  }
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val ?? "";
+  };
+  setVal("sClinicName", clinicSettings.clinic_name);
+  setVal("sPhyMins", clinicSettings.phy_avg_mins);
+  setVal("sNeuroMins", clinicSettings.neuro_avg_mins);
+  setVal("sPhyWa", clinicSettings.phy_wa_template);
+  setVal("sNeuroWa", clinicSettings.neuro_wa_template);
+
+  const brand = document.getElementById("sidebarClinicName");
+  if (brand) brand.textContent = clinicSettings.clinic_name || "X Clinic";
 }
 
 async function saveSettings(e) {
   e.preventDefault();
-  const btn = document.getElementById("saveSettingsBtn");
-  setBtnBusy(btn, true, "Saving…");
-  try {
-    const payload = {
-      clinic_name: document.getElementById("sClinicName").value.trim(),
-      physician_avg_minutes: Number(document.getElementById("sPhyMins").value),
-      neurologist_avg_minutes: Number(document.getElementById("sNeuroMins").value),
-      physician_wa_template: document.getElementById("sPhyWa").value,
-      neurologist_wa_template: document.getElementById("sNeuroWa").value,
-      updated_at: new Date().toISOString()
-    };
-    const { error } = await sb.from("clinic_settings").update(payload).eq("id", 1);
-    if (error) {
-      showAlert("globalAlert", error.message, "error");
-      return;
-    }
-    clinicSettings = { ...clinicSettings, ...payload };
-    document.getElementById("sidebarClinicName").textContent = payload.clinic_name;
-    showAlert("globalAlert", "Settings saved.");
-  } finally {
-    setBtnBusy(btn, false);
+  const payload = {
+    id: 1,
+    clinic_name: document.getElementById("sClinicName").value.trim() || "X Clinic",
+    phy_avg_mins: Number(document.getElementById("sPhyMins").value) || 10,
+    neuro_avg_mins: Number(document.getElementById("sNeuroMins").value) || 15,
+    phy_wa_template: document.getElementById("sPhyWa").value.trim(),
+    neuro_wa_template: document.getElementById("sNeuroWa").value.trim(),
+    updated_at: new Date().toISOString()
+  };
+
+  const { error } = await sb.from("clinic_settings").upsert(payload, { onConflict: "id" });
+  if (error) {
+    showAlert("globalAlert", `Settings save failed: ${error.message}`, "error");
+    return;
   }
+
+  clinicSettings = payload;
+  const brand = document.getElementById("sidebarClinicName");
+  if (brand) brand.textContent = payload.clinic_name;
+  showAlert("globalAlert", "Clinic settings saved.");
 }
 
-async function handleChangePassword(e) {
+async function handlePasswordChange(e) {
   e.preventDefault();
   try {
     await changeOwnPassword(document.getElementById("newPassword").value);
@@ -684,4 +561,83 @@ async function handleChangePassword(e) {
   } catch (err) {
     showAlert("globalAlert", err.message, "error");
   }
+}
+
+async function loadHistory() {
+  const { data, error } = await sb
+    .from("appointments")
+    .select("*, patients(patient_code, full_name, mobile)")
+    .order("appointment_date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  if (error) {
+    showAlert("globalAlert", `History load failed: ${error.message}`, "error");
+    return;
+  }
+  cachedHistoryRows = data || [];
+  renderHistoryList();
+}
+
+function renderHistoryList() {
+  const box = document.getElementById("historyList");
+  if (!box) return;
+
+  const q = (document.getElementById("historySearch")?.value || "").trim().toLowerCase();
+  const dateFilter = document.getElementById("historyDate")?.value || "";
+  const deptFilter = document.getElementById("historyDept")?.value || "ALL";
+
+  const rows = cachedHistoryRows.filter((r) => {
+    if (dateFilter && r.appointment_date !== dateFilter) return false;
+    if (deptFilter !== "ALL" && r.department !== deptFilter) return false;
+    if (q) {
+      const hay = `${r.patients?.full_name || ""} ${r.patients?.patient_code || ""} ${r.patients?.mobile || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (!rows.length) {
+    box.innerHTML = `<p class="muted">No matching records found.</p>`;
+    return;
+  }
+
+  box.innerHTML = rows.map((r) => `
+    <div class="appt-card">
+      <div class="appt-card-top">
+        <div class="appt-card-title">${escapeHtml(r.patients?.full_name || "Patient")} <span class="muted">(${escapeHtml(r.patients?.patient_code || "")})</span></div>
+        <span class="badge ${statusBadgeClass(r.status)}">${escapeHtml(r.status)}</span>
+      </div>
+      <div class="appt-card-meta">${escapeHtml(r.appointment_date)} • ${escapeHtml(r.department)} • ${r.token_number ? `Token #${r.token_number}` : "No token"}</div>
+      <div class="appt-card-actions">
+        ${r.patients?.mobile ? `<button class="btn-sm btn-outline" onclick="openWhatsApp('${r.id}')">WhatsApp</button>` : ""}
+      </div>
+    </div>
+  `).join("");
+}
+
+function exportCsvRows(rows, filename) {
+  const header = ["Date", "Patient ID", "Name", "Mobile", "Department", "Token", "Status"];
+  const lines = [header, ...rows.map((r) => [
+    r.appointment_date || "",
+    r.patients?.patient_code || "",
+    r.patients?.full_name || "",
+    r.patients?.mobile || "",
+    r.department || "",
+    r.token_number || "",
+    r.status || ""
+  ])];
+  const csv = lines.map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = filename;
+  a.click();
+}
+
+function exportTodayCsv() {
+  exportCsvRows(allTodayAppointments, `xclinic-today-${todayIST()}.csv`);
+}
+
+function exportHistoryCsv() {
+  exportCsvRows(cachedHistoryRows, `xclinic-history-${todayIST()}.csv`);
 }
